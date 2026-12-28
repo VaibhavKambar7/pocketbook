@@ -51,7 +51,8 @@ if [ "${TABLES:-0}" -lt 1 ]; then
 fi
 
 # 3) Copy out, compress, store root-only.
-docker cp "${WEB_CONTAINER}:${CONTAINER_TMP}" "${HOST_TMP}/db.sqlite" >/dev/null
+# Stream the copy out (docker cp cannot see files on the container tmpfs with a read-only rootfs).
+docker exec "${WEB_CONTAINER}" cat "${CONTAINER_TMP}" > "${HOST_TMP}/db.sqlite"
 docker exec "${WEB_CONTAINER}" rm -f "${CONTAINER_TMP}" >/dev/null 2>&1 || true
 gzip -9 -c "${HOST_TMP}/db.sqlite" > "${HOST_TMP}/db.sqlite.gz"
 mv "${HOST_TMP}/db.sqlite.gz" "${FINAL_ARCHIVE}"
