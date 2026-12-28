@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#faf7f0" />
+    <title>You're offline · Pocketbook</title>
+    <style>
+      :root {
+        --bg: #faf7f0;
+        --ink: #14130f;
+        --ink-soft: #5c564b;
+        --green: #1f4d33;
+        --line: #e5dfd2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 24px 18px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.5;
+      }
+      main {
+        width: min(420px, 100%);
+        text-align: center;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 22px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .brand svg {
+        color: var(--green);
+      }
+      .brand-name {
+        font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+          "Noto Serif", Georgia, serif;
+        font-size: 1.4rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .card {
+        padding: 28px 24px 26px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: #fffdf8;
+      }
+      h1 {
+        margin: 0;
+        font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+          "Noto Serif", Georgia, serif;
+        font-size: 1.9rem;
+        line-height: 1.12;
+        letter-spacing: -0.015em;
+      }
+      p {
+        margin: 10px 0 0;
+        color: var(--ink-soft);
+        font-size: 0.97rem;
+      }
+      button {
+        width: 100%;
+        min-height: 50px;
+        margin-top: 22px;
+        border: 1px solid var(--green);
+        border-radius: 11px;
+        background: var(--green);
+        color: #fdfcf8;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 3px;
+      }
+      .fine {
+        margin-top: 14px;
+        font-size: 0.84rem;
+        color: var(--ink-soft);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/" aria-label="Pocketbook">
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 7v14" />
+          <path
+            d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+          />
+        </svg>
+        <span class="brand-name">Pocketbook</span>
+      </a>
+      <div class="card">
+        <h1>You&rsquo;re offline.</h1>
+        <p>
+          Pocketbook can&rsquo;t reach the internet right now, so nothing you paste here will
+          be saved.
+        </p>
+        <p>Your saved links are safe on the server. Reconnect to see them again.</p>
+        <button type="button" onclick="location.reload()">Try again</button>
+      </div>
+      <p class="fine">
+        This offline page is static &mdash; your library is never stored on this device for
+        offline reading.
+      </p>
+    </main>
+  </body>
+</html>
