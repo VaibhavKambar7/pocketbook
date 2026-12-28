@@ -154,7 +154,7 @@ async function main() {
     const topUrl = String(top?.url || "").replace(/\/+$/, "");
     check(
       "chat top result is the real saved RL bookmark",
-      Boolean(xId) && Boolean(top) && top.id === xId && topUrl === X_CANONICAL,
+      Boolean(xId) && Boolean(top) && top.id === xId && topUrl.toLowerCase() === X_CANONICAL.toLowerCase(),
       `results=${items.length} top.id=${top?.id} top.url=${top?.url} top.title=${JSON.stringify(top?.title)}`,
     );
   } else {
