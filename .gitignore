@@ -32,6 +32,15 @@ credentials*.txt
 /deploy/migration/
 /deploy/local/
 
+# documents, notes, generated images and local-only tests are never published
+*.md
+/docs/
+/notes/
+/design/
+/concepts/
+/tests/
+/test-artifacts/
+
 # logs / os
 *.log
 .DS_Store
