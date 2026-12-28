@@ -1,0 +1,53 @@
+{
+	admin 127.0.0.1:2019
+}
+
+# Loopback-only HTTP listener used solely by optional outbound preview tunnels.
+# It marks forwarded requests as HTTPS and overwrites forwarding headers so
+# Secure cookies and the app's CSRF Origin check match the public https origin.
+# Never expose this listener directly.
+http://127.0.0.1:8081 {
+	reverse_proxy 127.0.0.1:8090 {
+		header_up Host {host}
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Proto https
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+
+# Durable public HTTPS on free wildcard-DNS hostnames that resolve to the EC2
+# public IP (sslip.io primary, nip.io fallback if the CA rate-limits sslip.io).
+# Requires EC2 security group inbound TCP 80 and 443; the app itself stays bound
+# to 127.0.0.1:8090. Client-supplied X-Forwarded-* headers are overwritten with
+# the real connection values; Caddy obtains/renews Let's Encrypt certificates
+# automatically and stores them in the persistent caddy_data volume.
+pocketbook.16.179.124.95.sslip.io {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8090 {
+		header_up Host {host}
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Proto https
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+pocketbook.16.179.124.95.nip.io {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8090 {
+		header_up Host {host}
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Proto https
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

@@ -1,0 +1,30 @@
+# Pocketbook public HTTPS edge (Caddy) on the EC2 host.
+# Deployed at /home/ubuntu/pocketbook-edge next to its Caddyfile.
+# Uses host networking so Caddy can bind public :80/:443 and reach the app on
+# 127.0.0.1:8090 (the app itself is never published publicly). Certificates and
+# ACME state persist in the caddy_data / caddy_config volumes.
+# Requires EC2 security group inbound TCP 80 and 443 only; nothing else.
+name: pocketbook-edge
+
+services:
+  caddy:
+    image: caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    container_name: pocketbook-caddy
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 192m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:
