@@ -69,7 +69,8 @@ export function parseFxTweet(bodyText: string, expectedId: string, fallbackHandl
   const tweet = asRecord(root.tweet);
   if (Object.keys(tweet).length === 0) return null;
   const tweetId = asString(tweet.id) || (typeof tweet.id === "number" ? String(tweet.id) : "");
-  if (tweetId && tweetId !== expectedId) return null;
+  // The mirror always includes the tweet id; a missing or mismatched id means the payload is unusable.
+  if (tweetId !== expectedId) return null;
 
   const author = asRecord(tweet.author);
   const screenName = (asString(author.screen_name) || fallbackHandle || "").replace(/^@+/, "");
@@ -196,10 +197,11 @@ function classifyFetchException(err: unknown, label: string): StrategyResult {
  */
 export async function retrieveX(ref: XStatusRef, deps: ProviderDeps): Promise<RetrievedSource> {
   const { fetcher, config, nowMs } = deps;
+  type Outcome = "ok" | "disabled" | "unavailable" | "retryable";
   const tried: string[] = [];
-  let retryDetail: string | null = null;
-  let retryAfterMs: number | null = null;
-  let sawUnavailable = false;
+  let mirrorOutcome: Outcome = "disabled";
+  let mirrorDetail = "";
+  let mirrorRetryAfterMs: number | null = null;
 
   if (config.xThirdPartyFallback) {
     const url = `https://api.fxtwitter.com/status/${ref.id}`;
@@ -223,14 +225,20 @@ export async function retrieveX(ref: XStatusRef, deps: ProviderDeps): Promise<Re
     }
     if (result.kind === "ok") return result.source;
     tried.push(result.detail);
-    if (result.kind === "unavailable") sawUnavailable = true;
-    else {
-      retryDetail = result.detail;
-      if (result.retryAfterMs !== null) retryAfterMs = result.retryAfterMs;
+    mirrorDetail = result.detail;
+    if (result.kind === "retryable") {
+      mirrorOutcome = "retryable";
+      mirrorRetryAfterMs = result.retryAfterMs;
+    } else {
+      mirrorOutcome = "unavailable";
     }
   } else {
     tried.push("X mirror disabled");
   }
+
+  let oembedOutcome: Outcome = "unavailable";
+  let oembedDetail = "";
+  let oembedRetryAfterMs: number | null = null;
 
   const handleForOembed = ref.handle ?? "i";
   const oembedUrl =
@@ -258,22 +266,46 @@ export async function retrieveX(ref: XStatusRef, deps: ProviderDeps): Promise<Re
   }
   if (oembedResult.kind === "ok") return oembedResult.source;
   tried.push(oembedResult.detail);
-  if (oembedResult.kind === "unavailable") sawUnavailable = true;
-  else {
-    retryDetail = retryDetail ?? oembedResult.detail;
-    if (retryAfterMs === null && oembedResult.retryAfterMs !== null) retryAfterMs = oembedResult.retryAfterMs;
+  if (oembedResult.kind === "retryable") {
+    oembedOutcome = "retryable";
+    oembedDetail = oembedResult.detail;
+    oembedRetryAfterMs = oembedResult.retryAfterMs;
+  } else {
+    oembedOutcome = "unavailable";
+    oembedDetail = oembedResult.detail;
   }
 
-  if (sawUnavailable || !retryDetail) {
+  // A link-only (or missing) oEmbed result is the normal shape for X Article posts, so it must not
+  // finalize a bookmark as needs_content while the mirror failure was only transient: retry instead.
+  if (mirrorOutcome === "retryable") {
+    throw new SourceError(
+      "retryable",
+      `X content could not be retrieved right now (${mirrorDetail}).`,
+      mirrorRetryAfterMs ?? oembedRetryAfterMs,
+    );
+  }
+
+  // Mirror was disabled or definitively unusable. Only oEmbed being definitively unavailable too
+  // means there is nothing to retry; a transient oEmbed failure is still worth retrying.
+  if (oembedOutcome === "retryable" && mirrorOutcome !== "unavailable") {
+    throw new SourceError(
+      "retryable",
+      `X content could not be retrieved right now (${oembedDetail}).`,
+      oembedRetryAfterMs,
+    );
+  }
+  if (oembedOutcome === "unavailable" && (mirrorOutcome === "unavailable" || mirrorOutcome === "disabled")) {
     throw new SourceError(
       "needs_content",
       "X did not return the post's text from public sources (it may be protected, deleted, age-restricted, or " +
         "only available in a logged-in X session). Pocketbook saved the link only; no login or bypass was attempted.",
     );
   }
+
+  // Mirror was definitively unusable (e.g. 404 / link-only / empty payload) but oEmbed failed transiently.
   throw new SourceError(
     "retryable",
-    `X content could not be retrieved right now (${retryDetail}).`,
-    retryAfterMs,
+    `X content could not be retrieved right now (${oembedDetail || mirrorDetail}).`,
+    oembedRetryAfterMs,
   );
 }
