@@ -268,10 +268,15 @@ export function isOriginAllowed(req: Request, trustedOrigins: string[]): boolean
 // ---------------------------------------------------------------------------
 
 export function clientKeyFromRequest(req: Request): string {
+  // Use the RIGHT-MOST X-Forwarded-For entry: that is the hop appended by the reverse proxy
+  // directly in front of Pocketbook (e.g. Caddy). Anything to its left was supplied by the
+  // client and can be rotated by an attacker to mint fresh rate-limit buckets, so it is
+  // deliberately ignored. The proxy must overwrite/append this header (see deploy notes).
   const xff = req.headers.get("x-forwarded-for");
   if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first.toLowerCase().slice(0, 100);
+    const entries = xff.split(",").map((part) => part.trim()).filter(Boolean);
+    const last = entries[entries.length - 1];
+    if (last) return last.toLowerCase().slice(0, 100);
   }
   const real = req.headers.get("x-real-ip")?.trim();
   if (real) return real.toLowerCase().slice(0, 100);
