@@ -1,0 +1,85 @@
+# Pocketbook production Compose (single EC2 host, loopback-only publishing).
+#
+# Server layout (see deploy/README.md):
+#   /home/ubuntu/pocketbook/app/      synced source: this file, Dockerfile, src/, worker/, ...
+#   /home/ubuntu/pocketbook/data/     SQLite data dir, owned 1000:1000 mode 700, mounted /data in web+worker
+#   /home/ubuntu/pocketbook/backups/  root-only DB backups (never mounted into containers)
+#   /home/ubuntu/pocketbook/.env      root:root mode 600 config/secrets, loaded via env_file
+#   /home/ubuntu/pocketbook/scripts/  backup script used by systemd timer
+#
+# Public exposure: NONE. Only 127.0.0.1:8090 is published; use the SSH tunnel.
+#   ssh -N -L 127.0.0.1:8090:127.0.0.1:8090 ubuntu@16.179.124.95  ->  http://localhost:8090
+#
+# Run with:
+#   sudo docker compose -p pocketbook -f /home/ubuntu/pocketbook/app/compose.yml <cmd>
+
+name: pocketbook
+
+x-pocketbook: &pocketbook
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: pocketbook:local
+  env_file:
+    - /home/ubuntu/pocketbook/.env
+  volumes:
+    - /home/ubuntu/pocketbook/data:/data
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=32m,mode=1777
+    - /app/.next/cache:size=64m,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  web:
+    <<: *pocketbook
+    container_name: pocketbook-web
+    command: ["node_modules/.bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
+    ports:
+      - "127.0.0.1:8090:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    mem_limit: 512m
+    memswap_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(function(r){process.exit(r.ok?0:1)}).catch(function(){process.exit(1)})"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  worker:
+    <<: *pocketbook
+    container_name: pocketbook-worker
+    command: ["node_modules/.bin/tsx", "worker/index.ts"]
+    environment:
+      NODE_ENV: production
+    depends_on:
+      web:
+        condition: service_healthy
+    mem_limit: 384m
+    memswap_limit: 768m
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "for p in /proc/[0-9]*; do tr '\\0' ' ' < \"$p/cmdline\" 2>/dev/null | grep -q 'worker/index.ts' && exit 0; done; exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

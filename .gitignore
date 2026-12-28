@@ -1,0 +1,37 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# runtime data (SQLite database, WAL files, backups)
+/data/
+/backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+
+# env / secrets (templates are safe to commit)
+.env
+.env.*
+!.env.example
+!.env.template
+!.env.sample
+*.pem
+*.key
+credentials*.txt
+
+# local-only Linkding migration export (contains the user's saved bookmarks)
+/deploy/migration/
+/deploy/local/
+
+# logs / os
+*.log
+.DS_Store
