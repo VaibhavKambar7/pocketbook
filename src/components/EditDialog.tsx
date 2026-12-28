@@ -286,8 +286,8 @@ export function EditDialog({
               {needsContent ? (
                 <p className="dialog__lead">
                   Pocketbook couldn&apos;t read this page automatically, so there&apos;s no
-                  preview yet. Paste the post or article text below and it will appear in your
-                  library and be searchable.
+                  preview yet. Paste the post or article text below and give it a real title —
+                  it will appear in your library and be searchable.
                 </p>
               ) : null}
 

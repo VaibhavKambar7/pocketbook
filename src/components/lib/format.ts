@@ -225,7 +225,7 @@ export function sourceLabel(input: {
   if (kind === "youtube" && (!raw || lower === "youtube.com" || lower === "youtu.be" || lower === "m.youtube.com")) {
     return "YouTube";
   }
-  if (raw) return raw;
+  if (raw) return raw.replace(/^www\./i, "");
   return hostOf(input.url) || "Web";
 }
 

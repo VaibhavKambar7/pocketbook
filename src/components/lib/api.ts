@@ -378,15 +378,17 @@ export async function login(password: string): Promise<SessionInfo> {
 
 export async function logout(): Promise<void> {
   try {
+    // No skipCsrfRetry: on 403 csrf_failed apiRequest re-reads the session token
+    // and replays the logout once, so a stale in-memory token can't leave the
+    // server session alive while the UI pretends to be signed out.
     await apiRequest<unknown>("/api/auth/logout", {
       method: "POST",
       timeoutMs: 15000,
-      skipCsrfRetry: true,
     });
   } catch (err) {
-    // Already signed out or session gone: the cookie is cleared server-side
-    // either way, so treat these as a successful local sign-out.
-    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+    // Only "already signed out" counts as success. A 403 (origin check failed or
+    // CSRF still rejected) may mean the session is alive, so surface it instead.
+    if (err instanceof ApiError && err.status === 401) {
       return;
     }
     throw err;
