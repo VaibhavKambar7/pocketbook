@@ -18,15 +18,18 @@ next-env.d.ts
 *.sqlite3-shm
 *.sqlite3-wal
 
-# env / secrets (templates are safe to commit)
+# env / secrets: no env files of any kind are ever published (templates/examples included)
 .env
 .env.*
-!.env.example
-!.env.template
-!.env.sample
+*.env
+*.env.*
 *.pem
 *.key
-credentials*.txt
+*.p12
+*.pfx
+credentials*
+*.token
+*tokens*.json
 
 # local-only Linkding migration export (contains the user's saved bookmarks)
 /deploy/migration/
