@@ -7,7 +7,7 @@
 #     names are echoed
 #
 # Environment inputs:
-#   PB_AI_PROVIDER   gemini | groq | none      (default: gemini)
+#   PB_AI_PROVIDER   groq | gemini | none      (default: groq: fast, verified from EC2)
 #   PB_EMBEDDINGS    on | off | auto           (default: auto -> on only for gemini)
 #   PB_AI_MODEL      override chat model id
 #   PB_EMBED_MODEL   override embedding model id
@@ -23,7 +23,7 @@ umask 077
 OUT="${PB_OUT:-/home/ubuntu/pocketbook/.env}"
 TEMPLATE="${PB_TEMPLATE:-/home/ubuntu/pocketbook/app/deploy/.env.template}"
 SWING_ENV="${PB_SWING_ENV:-/home/ubuntu/swing/.env}"
-PROVIDER="${PB_AI_PROVIDER:-gemini}"
+PROVIDER="${PB_AI_PROVIDER:-groq}"
 EMBEDDINGS="${PB_EMBEDDINGS:-auto}"
 ALLOW_PAID="${PB_ALLOW_PAID:-false}"
 X_FALLBACK="${PB_X_FALLBACK:-}"
@@ -80,6 +80,10 @@ case "${PROVIDER}" in
     ;;
   groq)
     [ "${EMBEDDINGS}" = "auto" ] && EMBEDDINGS="off"
+    if [ "${EMBEDDINGS}" = "on" ]; then
+      echo "Groq has no embeddings API and Pocketbook uses one API key for chat + embeddings; use PB_AI_PROVIDER=gemini for embeddings=true or set PB_EMBEDDINGS=off." >&2
+      exit 1
+    fi
     AI_BASE="https://api.groq.com/openai/v1"
     AI_MODEL="${PB_AI_MODEL:-openai/gpt-oss-20b}"
     AI_KEY="$(read_kv "${SWING_ENV}" GROQ_API_KEY)"
@@ -144,7 +148,7 @@ fi
 chmod 600 "${OUT}"
 
 # Non-secret summary only.
-echo "Wrote ${OUT} (root:root 0600)."
+echo "Wrote ${OUT} ($(id -un):$(id -gn) mode $(stat -c %a "${OUT}"))."
 echo "AI provider=${PROVIDER} chat_model=${AI_MODEL:-<disabled>} embeddings=${EMB_MODEL:-<disabled>} embeddings_mode=${EMBEDDINGS} allow_paid=${ALLOW_PAID}"
 [ -n "${AI_KEY}" ] && echo "AI key: present (reused from $(basename "${SWING_ENV}"); value not shown)"
 true
