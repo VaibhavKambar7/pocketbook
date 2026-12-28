@@ -32,6 +32,7 @@ import type { SessionRow } from "../db";
 import { AppError, badRequest } from "../errors";
 import { errorToResponse, isPlainObject, jsonResponse, readJsonBody } from "../http";
 import { listBookmarks as listBookmarksService } from "../search";
+import { answerChat, checkChatRateLimit, parseChatRequest } from "../chat";
 
 export interface Handlers {
   login(req: Request): Promise<Response>;
@@ -44,11 +45,13 @@ export interface Handlers {
   patchBookmark(req: Request, id: string): Promise<Response>;
   deleteBookmark(req: Request, id: string): Promise<Response>;
   retryBookmark(req: Request, id: string): Promise<Response>;
+  chat(req: Request): Promise<Response>;
 }
 
 const LOGIN_BODY_LIMIT = 4096;
 const CREATE_BODY_LIMIT = 16 * 1024;
 const PATCH_BODY_LIMIT = 512 * 1024;
+const CHAT_BODY_LIMIT = 32 * 1024;
 const MAX_PASSWORD_BYTES = 72;
 
 interface AuthContext {
@@ -269,6 +272,34 @@ export function createHandlers(app: App): Handlers {
       if (!row) throw new AppError(404, "not_found", "Bookmark not found.");
       return jsonResponse(toBookmarkListItem(row));
     },
+
+    async chat(req) {
+      const auth = requireAuth(req);
+      assertCsrf(req, auth);
+      const body = await readJsonBody(req, CHAT_BODY_LIMIT);
+      const parsed = parseChatRequest(body);
+      if (!parsed.ok) throw badRequest("invalid_request", parsed.message);
+
+      const now = app.now();
+      const limit = checkChatRateLimit(
+        db,
+        auth.session.token_hash,
+        now,
+        config.chatRateWindowMs,
+        config.chatRateMax,
+      );
+      if (!limit.allowed) {
+        throw new AppError(
+          429,
+          "rate_limited",
+          `Too many chat requests. Try again in ${limit.retryAfterSeconds} seconds.`,
+          { "Retry-After": String(limit.retryAfterSeconds) },
+        );
+      }
+
+      const result = await answerChat({ db, ai, config }, parsed.messages);
+      return jsonResponse(result);
+    },
   };
 
   /** Wrap a handler so thrown AppErrors become documented JSON error responses. */
@@ -295,5 +326,6 @@ export function createHandlers(app: App): Handlers {
     patchBookmark: safe(handlers.patchBookmark),
     deleteBookmark: safe(handlers.deleteBookmark),
     retryBookmark: safe(handlers.retryBookmark),
+    chat: safe(handlers.chat),
   };
 }

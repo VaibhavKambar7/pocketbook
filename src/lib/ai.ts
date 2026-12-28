@@ -37,6 +37,13 @@ export interface ChatResult {
   model: string | null;
 }
 
+export interface ChatCallOptions {
+  /** Override max output tokens for this call (clamped to 16..2000). */
+  maxTokens?: number;
+  /** Override the number of attempts for this call (clamped to 1..ai.maxAttempts). */
+  maxAttempts?: number;
+}
+
 export interface AiClient {
   readonly configured: boolean;
   readonly embeddingsConfigured: boolean;
@@ -44,7 +51,7 @@ export interface AiClient {
   readonly embeddingModel: string | null;
   /** Human-readable reason AI is unavailable, or null when configured. */
   unavailableReason(): string | null;
-  chat(messages: ChatMessage[]): Promise<ChatResult>;
+  chat(messages: ChatMessage[], options?: ChatCallOptions): Promise<ChatResult>;
   /** Returns a unit-normalized embedding vector; throws AiError on failure. */
   embed(text: string): Promise<Float32Array>;
 }
@@ -121,9 +128,10 @@ export function createAiClient(ai: AiConfig, deps: AiClientDeps = {}): AiClient 
     body: unknown,
     timeoutMs: number,
     what: string,
+    maxAttempts?: number,
   ): Promise<{ status: number; bodyText: string; retryAfter: string | null }> {
     let lastError: AiError | null = null;
-    const attempts = Math.max(1, ai.maxAttempts);
+    const attempts = Math.max(1, Math.min(ai.maxAttempts, maxAttempts ?? ai.maxAttempts));
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       let res: Response;
       try {
@@ -209,7 +217,7 @@ export function createAiClient(ai: AiConfig, deps: AiClientDeps = {}): AiClient 
       return configured ? null : aiUnavailableReason(ai);
     },
 
-    async chat(messages: ChatMessage[]): Promise<ChatResult> {
+    async chat(messages: ChatMessage[], options: ChatCallOptions = {}): Promise<ChatResult> {
       if (!configured) throw new AiError("not_configured", aiUnavailableReason(ai) ?? "AI is not configured.");
       if (now() < freeLimitPausedUntil) {
         const seconds = Math.max(1, Math.ceil((freeLimitPausedUntil - now()) / 1000));
@@ -219,17 +227,19 @@ export function createAiClient(ai: AiConfig, deps: AiClientDeps = {}): AiClient 
           429,
         );
       }
+      const maxTokens = Math.max(16, Math.min(2000, Math.trunc(options.maxTokens ?? ai.maxOutputTokens)));
       const { bodyText } = await postJson(
         `${ai.baseUrl}/chat/completions`,
         {
           model: ai.model,
           messages,
           temperature: 0.2,
-          max_tokens: ai.maxOutputTokens,
+          max_tokens: maxTokens,
           stream: false,
         },
         ai.timeoutMs,
         "AI request",
+        options.maxAttempts,
       );
       let parsed: unknown;
       try {

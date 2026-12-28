@@ -33,6 +33,11 @@ export interface AppConfig {
   trustedOrigins: string[];
   loginRateLimitMax: number;
   loginRateLimitWindowMs: number;
+  /** Library chat: number of ranked saved bookmarks returned and sent to the model. */
+  chatTopK: number;
+  /** Library chat: per-session request rate limit (persisted in SQLite). */
+  chatRateMax: number;
+  chatRateWindowMs: number;
   /** bcrypt work factor for new password hashes (12 in production; tests lower it). */
   bcryptCost: number;
   /** First-boot bootstrap credentials (only used while no user exists). */
@@ -137,6 +142,9 @@ export function loadConfigFromEnv(env: Env = process.env): AppConfig {
     trustedOrigins: parseOriginList(str(env, "POCKETBOOK_TRUSTED_ORIGINS")),
     loginRateLimitMax: int(env, "POCKETBOOK_LOGIN_MAX_ATTEMPTS", 8, 1, 100),
     loginRateLimitWindowMs: int(env, "POCKETBOOK_LOGIN_WINDOW_MINUTES", 15, 1, 1440) * 60 * 1000,
+    chatTopK: int(env, "POCKETBOOK_CHAT_TOP_K", 5, 1, 8),
+    chatRateMax: int(env, "POCKETBOOK_CHAT_RATE_MAX", 20, 1, 500),
+    chatRateWindowMs: int(env, "POCKETBOOK_CHAT_RATE_WINDOW_SECONDS", 60, 1, 3600) * 1000,
     bcryptCost: DEFAULT_BCRYPT_COST,
     initialPassword: str(env, "POCKETBOOK_PASSWORD"),
     initialPasswordHash: str(env, "POCKETBOOK_PASSWORD_HASH"),

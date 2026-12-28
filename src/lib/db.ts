@@ -146,6 +146,13 @@ CREATE INDEX IF NOT EXISTS idx_jobs_bookmark ON jobs(bookmark_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_one_active
   ON jobs(bookmark_id) WHERE status IN ('queued','running');
 
+CREATE TABLE IF NOT EXISTS chat_usage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_usage_session_time ON chat_usage(session_hash, created_at);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS bookmarks_fts USING fts5(
   title,
   author,
