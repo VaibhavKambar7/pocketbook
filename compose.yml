@@ -21,7 +21,10 @@ x-pocketbook: &pocketbook
     dockerfile: Dockerfile
   image: pocketbook:local
   env_file:
-    - /home/ubuntu/pocketbook/.env
+    # format: raw keeps bcrypt hashes ($$2b$$...) and any other values literal;
+    # compose never interpolates the file's contents.
+    - path: /home/ubuntu/pocketbook/.env
+      format: raw
   volumes:
     - /home/ubuntu/pocketbook/data:/data
   init: true
