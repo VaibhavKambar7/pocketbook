@@ -15,7 +15,8 @@ cd "$SRC_ROOT"
 
 echo "[1/4] syncing source to EC2 (excluding deps, builds, data, env, tests, local docs)..."
 COPYFILE_DISABLE=1 tar -czf - \
-  --exclude node_modules --exclude .next --exclude ./data --exclude ./backups --exclude ./.git \
+  --exclude node_modules --exclude .next --exclude ./.git \
+  --exclude data --exclude backups --exclude './data' --exclude './backups' \
   --exclude 'deploy/migration' --exclude 'deploy/local' \
   --exclude '.env' --exclude '.env.local' --exclude '.env.example' \
   --exclude tests --exclude 'scripts/verify-live.ts' --exclude next-env.d.ts --exclude '*.tsbuildinfo' \
