@@ -73,3 +73,61 @@ export interface SharedInput {
 export function isInFlight(status: BookmarkStatus): boolean {
   return status === "pending" || status === "processing";
 }
+
+/* ------------------------------------------------------------------ */
+/* Saved-library chat (POST /api/chat, see CHAT_API_CONTRACT.md)       */
+/* ------------------------------------------------------------------ */
+
+export type ChatMode = "ai" | "retrieval_only";
+
+export type ChatProviderStatus =
+  | "ok"
+  | "not_configured"
+  | "unavailable"
+  | "rejected"
+  | "skipped";
+
+export interface ChatResult {
+  id: string;
+  url: string;
+  title: string;
+  source: string;
+  author: string;
+  excerpt: string;
+  whyMatched: string;
+  matchedTerms: string[];
+}
+
+export interface ChatCitation {
+  id: string;
+  url: string;
+  title: string;
+  source: string;
+}
+
+export interface ChatProviderInfo {
+  status: ChatProviderStatus;
+  model: string | null;
+  message: string | null;
+}
+
+export interface ChatQueryInfo {
+  usedTerms: string[];
+  semantic: boolean;
+  recentFallback: boolean;
+}
+
+export interface ChatReply {
+  message: string;
+  mode: ChatMode;
+  results: ChatResult[];
+  citations: ChatCitation[];
+  unavailableReason: string | null;
+  provider: ChatProviderInfo;
+  query: ChatQueryInfo | null;
+}
+
+export interface ChatTurnMessage {
+  role: "user" | "assistant";
+  content: string;
+}

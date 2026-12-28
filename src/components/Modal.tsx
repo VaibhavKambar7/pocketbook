@@ -6,6 +6,8 @@ export interface ModalProps {
   open: boolean;
   onClose: () => void;
   labelledBy: string;
+  /** Extra class for the <dialog> element itself (e.g. the right-side chat drawer). */
+  className?: string;
   children: ReactNode;
 }
 
@@ -14,7 +16,7 @@ export interface ModalProps {
  * close, focus containment, and focus restoration for free. Content stays
  * mounted while closed (the browser hides a dialog without [open]).
  */
-export function Modal({ open, onClose, labelledBy, children }: ModalProps) {
+export function Modal({ open, onClose, labelledBy, className, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function Modal({ open, onClose, labelledBy, children }: ModalProps) {
         }
       }
       const target = dialog.querySelector<HTMLElement>("[data-autofocus]");
-      if (target) target.focus();
+      if (target) target.focus({ preventScroll: true });
     } else if (dialog.open) {
       if (typeof dialog.close === "function") dialog.close();
       else dialog.removeAttribute("open");
@@ -43,7 +45,7 @@ export function Modal({ open, onClose, labelledBy, children }: ModalProps) {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={className ? `dialog ${className}` : "dialog"}
       aria-labelledby={labelledBy}
       onCancel={(event) => {
         event.preventDefault();

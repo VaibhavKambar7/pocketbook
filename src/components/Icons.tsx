@@ -257,3 +257,38 @@ export function PlayIcon({ size = 24, ...rest }: IconProps) {
     </svg>
   );
 }
+
+export function SparkleIcon({ size = 18, ...rest }: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      {...rest}
+    >
+      <path d="M10.2 3.2c.2-.5.9-.5 1.1 0l1.62 4.5a.6.6 0 0 0 .36.36l4.5 1.62c.5.2.5.9 0 1.1l-4.5 1.62a.6.6 0 0 0-.36.36l-1.62 4.5c-.2.5-.9.5-1.1 0l-1.62-4.5a.6.6 0 0 0-.36-.36l-4.5-1.62c-.5-.2-.5-.9 0-1.1l4.5-1.62a.6.6 0 0 0 .36-.36l1.62-4.5Z" />
+      <path d="M18.4 15.1c.15-.36.66-.36.8 0l.74 1.96 1.96.74c.36.14.36.65 0 .8l-1.96.74-.74 1.96c-.14.36-.65.36-.8 0l-.74-1.96-1.96-.74c-.36-.15-.36-.66 0-.8l1.96-.74.74-1.96Z" />
+    </svg>
+  );
+}
+
+export function ArrowUpIcon({ size = 18, ...rest }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={2.1} {...rest}>
+      <path d="M12 19V5.5" />
+      <path d="M6 11.5 12 5.5l6 6" />
+    </StrokeIcon>
+  );
+}
+
+export function PlusIcon({ size = 18, ...rest }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={1.9} {...rest}>
+      <path d="M12 5v14M5 12h14" />
+    </StrokeIcon>
+  );
+}

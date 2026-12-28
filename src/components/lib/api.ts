@@ -3,6 +3,10 @@ import type {
   BookmarkDetail,
   BookmarkListResponse,
   BookmarkStatus,
+  ChatCitation,
+  ChatReply,
+  ChatResult,
+  ChatTurnMessage,
   EnrichmentStatus,
   SearchMode,
   SessionInfo,
@@ -498,4 +502,101 @@ export async function retryBookmark(id: string): Promise<Bookmark> {
     { method: "POST", timeoutMs: 20000 },
   );
   return normalizeBookmark(data);
+}
+
+/* ------------------------------------------------------------------ */
+/* Saved-library chat (POST /api/chat)                                 */
+/* ------------------------------------------------------------------ */
+
+const CHAT_PROVIDER_STATUSES = [
+  "ok",
+  "not_configured",
+  "unavailable",
+  "rejected",
+  "skipped",
+] as const;
+
+function normalizeChatReply(raw: unknown): ChatReply {
+  const o = asRecord(raw);
+  const rawResults = Array.isArray(o.results) ? o.results : [];
+  const results: ChatResult[] = rawResults.map((item) => {
+    const r = asRecord(item);
+    return {
+      id: str(r.id),
+      url: str(r.url),
+      title: str(r.title),
+      source: str(r.source),
+      author: str(r.author),
+      excerpt: str(r.excerpt),
+      whyMatched: str(r.whyMatched, str(r.reason)),
+      matchedTerms: Array.isArray(r.matchedTerms)
+        ? r.matchedTerms.filter((term): term is string => typeof term === "string")
+        : [],
+    };
+  });
+  const rawCitations = Array.isArray(o.citations) ? o.citations : [];
+  const citations: ChatCitation[] = rawCitations.map((item) => {
+    const c = asRecord(item);
+    return {
+      id: str(c.id),
+      url: str(c.url),
+      title: str(c.title),
+      source: str(c.source),
+    };
+  });
+  const providerObj = asRecord(o.provider);
+  const providerStatus = providerObj.status;
+  const queryObj = o.query !== null && typeof o.query === "object" ? asRecord(o.query) : null;
+  return {
+    message: str(o.message),
+    mode: o.mode === "ai" ? "ai" : "retrieval_only",
+    results,
+    citations: citations.slice(0, 5),
+    unavailableReason:
+      typeof o.unavailableReason === "string" && o.unavailableReason
+        ? o.unavailableReason
+        : null,
+    provider: {
+      status:
+        typeof providerStatus === "string" &&
+        (CHAT_PROVIDER_STATUSES as readonly string[]).includes(providerStatus)
+          ? (providerStatus as ChatReply["provider"]["status"])
+          : "unavailable",
+      model: typeof providerObj.model === "string" ? providerObj.model : null,
+      message: typeof providerObj.message === "string" ? providerObj.message : null,
+    },
+    query: queryObj
+      ? {
+          usedTerms: Array.isArray(queryObj.usedTerms)
+            ? queryObj.usedTerms.filter((t): t is string => typeof t === "string")
+            : [],
+          semantic: queryObj.semantic === true,
+          recentFallback: queryObj.recentFallback === true,
+        }
+      : null,
+  };
+}
+
+export interface AskLibraryOptions {
+  signal?: AbortSignal;
+  /** Overall client-side budget; the UI aborts at 45s, the wrapper at 50s. */
+  timeoutMs?: number;
+}
+
+/**
+ * POST /api/chat — read-only question over the saved library. The response is
+ * always 200 for answered / retrieval-only / AI-unavailable outcomes; provider
+ * failures come back as mode "retrieval_only" and are never retried here.
+ */
+export async function askLibrary(
+  messages: ChatTurnMessage[],
+  opts: AskLibraryOptions = {},
+): Promise<ChatReply> {
+  const { data } = await apiRequest<unknown>("/api/chat", {
+    method: "POST",
+    json: { messages },
+    signal: opts.signal,
+    timeoutMs: opts.timeoutMs ?? 50000,
+  });
+  return normalizeChatReply(data);
 }

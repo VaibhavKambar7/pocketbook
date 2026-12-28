@@ -26,9 +26,10 @@ import { useOnline } from "./lib/hooks";
 import type { Bookmark, BookmarkDetail, LoadPhase, UiBookmark } from "./lib/types";
 import { isInFlight } from "./lib/types";
 import { BookmarkRow } from "./BookmarkRow";
+import { ChatSidebar } from "./ChatSidebar";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EditDialog } from "./EditDialog";
-import { AlertIcon } from "./Icons";
+import { AlertIcon, SparkleIcon } from "./Icons";
 import {
   EmptyState,
   ErrorState,
@@ -129,6 +130,8 @@ export function Library({ onSignedOut, onSessionExpired }: LibraryProps) {
   const [deleteTarget, setDeleteTarget] = useState<Bookmark | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const handleChatClose = useCallback(() => setChatOpen(false), []);
 
   /* ------------------------------- refs --------------------------------- */
   const itemsRef = useRef(items);
@@ -843,6 +846,24 @@ export function Library({ onSignedOut, onSessionExpired }: LibraryProps) {
           setDeleteTarget(null);
           setDeleteError(null);
         }}
+      />
+
+      <button
+        type="button"
+        className={`ai-trigger${chatOpen ? " ai-trigger--hidden" : ""}`}
+        onClick={() => setChatOpen(true)}
+        aria-label="Ask AI about your saved links"
+        aria-haspopup="dialog"
+        title="Ask AI about your saved links"
+      >
+        <SparkleIcon size={16} />
+        <span className="ai-trigger__label">Ask AI</span>
+      </button>
+
+      <ChatSidebar
+        open={chatOpen}
+        onClose={handleChatClose}
+        onSessionExpired={onSessionExpired}
       />
 
       <ToastRegion toast={toast} />
