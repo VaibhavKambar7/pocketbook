@@ -16,6 +16,8 @@ export interface RetrievedSource {
   /** Preserved source text: the main body / post text, plain text only. */
   content: string;
   publishedAt: string | null;
+  /** Public http(s) URL referenced by a link-only post's preview card; callers may follow it for more content. */
+  linkedUrl?: string | null;
   /** Optional transparency note about where the content came from or what was not retrieved. */
   retrievalNote?: string | null;
 }

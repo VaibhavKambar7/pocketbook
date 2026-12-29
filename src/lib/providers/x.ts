@@ -10,7 +10,8 @@ import {
   normalizePlainText,
   truncateText,
 } from "../text";
-import type { XStatusRef } from "../url";
+import { parseBookmarkUrl, type XStatusRef } from "../url";
+import { retrieveGeneric } from "./generic";
 import {
   asRecord,
   asString,
@@ -54,6 +55,31 @@ function extractArticleBody(article: Record<string, unknown>): string {
   return parts.join("\n\n");
 }
 
+interface XLinkCard {
+  url: string;
+  title: string;
+  description: string;
+}
+
+/** Link preview card for an external URL shared in the post (present on link-only posts). */
+function parseLinkCard(tweet: Record<string, unknown>): XLinkCard | null {
+  const card = asRecord(tweet.card);
+  const title = collapseWhitespace(asString(card.title));
+  const description = collapseWhitespace(asString(card.description));
+  const url = asString(card.url).trim();
+  if (!title && !description) return null;
+  return { url, title, description };
+}
+
+/** The only link in a link-only post's text, when it is already expanded to a plain http(s) URL. */
+function singleExpandedLink(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  if (/^https?:\/\/(?:t\.co|pic\.(?:twitter|x)\.com)\//i.test(trimmed)) return null;
+  return trimmed;
+}
+
 /**
  * Parse a fxtwitter /status/<id> JSON payload into a RetrievedSource.
  * Returns null when the payload is unusable or contains no actual post/article text.
@@ -84,36 +110,58 @@ export function parseFxTweet(bodyText: string, expectedId: string, fallbackHandl
   const articlePreview = truncateText(collapseWhitespace(asString(article.preview_text)), 400);
   const articleBody = normalizePlainText(extractArticleBody(article), 30_000);
 
+  const card = parseLinkCard(tweet);
+  const cardTitle = truncateText(card?.title ?? "", 200);
+  const cardDescription = truncateText(card?.description ?? "", 400);
+
   const parts: string[] = [];
   const hasArticle = Boolean(articleTitle || articleBody);
+  const hasCardText = Boolean(cardTitle || cardDescription);
+  const tweetHasOwnText = Boolean(tweetText) && !isOnlyUrls(tweetText);
   if (hasArticle) {
     if (tweetText && !isOnlyUrls(tweetText)) parts.push(tweetText);
     if (articleTitle) parts.push(articleTitle);
     if (articleBody) parts.push(articleBody);
+  } else if (hasCardText) {
+    if (tweetHasOwnText) {
+      parts.push(tweetText);
+      if (card?.url) parts.push(card.url);
+    }
+    if (cardTitle) parts.push(cardTitle);
+    if (cardDescription) parts.push(cardDescription);
   } else if (tweetText) {
     parts.push(tweetText);
   }
   const content = normalizePlainText(parts.join("\n\n"));
   if (!content) return null;
-  // A bare link is not post content: the caller will try oEmbed and otherwise mark needs_content.
-  if (!hasArticle && isOnlyUrls(content)) return null;
+  // A bare link with no article or link-card metadata is not post content: the caller will try
+  // oEmbed and otherwise mark needs_content.
+  if (!hasArticle && !hasCardText && isOnlyUrls(content)) return null;
 
   const publishedAt = parseIsoDate(asString(tweet.created_at)) ?? parseIsoDate(
     typeof tweet.created_timestamp === "number" ? tweet.created_timestamp : null,
   );
 
+  const cardLink = card?.url && /^https?:\/\//i.test(card.url)
+    ? card.url
+    : singleExpandedLink(tweetText);
+  const linkedUrl = !hasArticle && !tweetHasOwnText ? cardLink : null;
+
   return {
     provider: "x",
     finalUrl: xCanonicalUrl(expectedId, screenName),
-    title: articleTitle,
-    description: articlePreview,
+    title: articleTitle || cardTitle,
+    description: articlePreview || cardDescription,
     author: formatAuthor(authorName, screenName),
     siteName: "X",
     content,
     publishedAt,
+    linkedUrl,
     retrievalNote: hasArticle
       ? "Post text and linked X Article were retrieved from the public fxtwitter JSON mirror."
-      : "Post text was retrieved from the public fxtwitter JSON mirror.",
+      : hasCardText
+        ? "Link preview metadata was retrieved from the public fxtwitter JSON mirror."
+        : "Post text was retrieved from the public fxtwitter JSON mirror.",
   };
 }
 
@@ -186,6 +234,35 @@ function classifyFetchException(err: unknown, label: string): StrategyResult {
 }
 
 /**
+ * Link-only posts (text is just a URL) carry a preview card for the shared page. Follow that
+ * public page through the SSRF-safe generic extractor so the bookmark gets the destination's
+ * title, description and readable body text instead of only a bare URL.
+ * Best-effort: any failure keeps the card-metadata source.
+ */
+async function followLinkedCard(source: RetrievedSource, deps: ProviderDeps): Promise<RetrievedSource> {
+  const linked = source.linkedUrl?.trim();
+  if (!linked) return source;
+  const parsed = parseBookmarkUrl(linked);
+  if (!parsed.ok || parsed.value.provider === "x") return source;
+  let page: RetrievedSource;
+  try {
+    page = await retrieveGeneric(parsed.value, deps);
+  } catch {
+    return source;
+  }
+  if (!page.content) return source;
+  return {
+    ...source,
+    title: page.title || source.title,
+    description: page.description || source.description,
+    content: page.content,
+    retrievalNote:
+      "The post links to an external page; its title, description and text were retrieved from that page. " +
+      "Link preview metadata came from the public fxtwitter JSON mirror.",
+  };
+}
+
+/**
  * Retrieve an X/Twitter post without credentials.
  *
  * 1. fxtwitter public JSON mirror (optional, enabled by default) - the only unauthenticated
@@ -223,7 +300,7 @@ export async function retrieveX(ref: XStatusRef, deps: ProviderDeps): Promise<Re
     } catch (e) {
       result = classifyFetchException(e, "X mirror");
     }
-    if (result.kind === "ok") return result.source;
+    if (result.kind === "ok") return await followLinkedCard(result.source, deps);
     tried.push(result.detail);
     mirrorDetail = result.detail;
     if (result.kind === "retryable") {
